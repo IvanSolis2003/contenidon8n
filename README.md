@@ -44,7 +44,9 @@ Ejecutar desde PowerShell y dejar la ventana abierta:
 .\reintentar.ps1
 ```
 
-- Alterna las 3 zonas de disponibilidad, con 120 segundos entre intentos (`-EsperaSegundos` lo cambia).
+- Prueba en las 3 zonas de disponibilidad estos tamaños, de mayor a menor: 2/12, 1/12, 2/8, 1/8 y 1/6 (OCPU/GB), y repite.
+- Espera 60 segundos entre intentos (`-EsperaSegundos` lo cambia).
+- Crea el primer tamaño que Oracle acepte y lo guarda en `tamano.auto.tfvars`, para que un `apply` posterior no lo cambie.
 - Al crear la instancia le asigna la IP reservada, suena un aviso y termina.
 - Se detiene si aparece un error distinto a falta de cupo.
 - El PC debe estar encendido y sin suspenderse. Para detenerlo, cerrar la ventana.
