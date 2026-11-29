@@ -10,17 +10,11 @@ Infraestructura de `contenidon8n.iasmtech.com` en una cuenta propia de Oracle Cl
 | Sistema | Ubuntu 24.04 ARM |
 | Stack | n8n 2.49.8 + Postgres 16 + Caddy |
 
-## Cómo se reparte el trabajo
-
-- **Este repo (Terraform):** red, IP pública reservada, contraseñas y el `cloud-init`.
-- **`oci-a1-retry` (Lambda en AWS, workspace `ashburn`):** reintenta crear la VM cada 5 minutos, alterna las zonas de disponibilidad, le asigna la IP reservada, avisa por correo y se detiene.
-
-La VM no está en el state de este repo.
-
 ## Requisitos
 
 - Terraform 1.5 o superior
 - Perfil `ASHBURN` en `~/.oci/config`
+- Llave SSH pública (`~/.ssh/id_ed25519.pub`)
 
 ## Uso
 
@@ -32,7 +26,7 @@ La VM no está en el state de este repo.
    domain           = "contenidon8n.iasmtech.com"
    ```
 
-2. Crear la red y la IP:
+2. Ejecutar:
 
    ```powershell
    terraform init
@@ -42,25 +36,20 @@ La VM no está en el state de este repo.
 
 3. Crear el registro A del dominio hacia el output `public_ip`.
 
-4. Generar el `cloud-init` para la Lambda, desde Git Bash:
+## Si Oracle responde `Out of host capacity`
 
-   ```bash
-   mkdir -p secretos
-   terraform output -raw user_data > secretos/user-data.yaml
-   ```
+Ejecutar desde PowerShell y dejar la ventana abierta:
 
-5. Crear `reintento.tfvars` (no se sube a Git) con los datos OCI del perfil `ASHBURN`, los outputs `oci_*`, la ruta de `secretos/user-data.yaml`, el correo de avisos, `ocpus = 2`, `memory_gb = 12` y `disk_gb = 200`.
+```powershell
+.\reintentar.ps1
+```
 
-6. En el repo `oci-a1-retry`:
-
-   ```powershell
-   terraform workspace new ashburn
-   terraform plan -var-file="../n8n-ashburn/reintento.tfvars" -out=tfplan-ashburn
-   terraform apply tfplan-ashburn
-   terraform workspace select default
-   ```
-
-7. Confirmar la suscripción de SNS desde el correo.
+- Prueba en las 3 zonas de disponibilidad estos tamaños, de mayor a menor: 2/12, 1/12, 2/8, 1/8 y 1/6 (OCPU/GB), y repite.
+- Espera 60 segundos entre intentos (`-EsperaSegundos` lo cambia).
+- Crea el primer tamaño que Oracle acepte y lo guarda en `tamano.auto.tfvars`, para que un `apply` posterior no lo cambie.
+- Al crear la instancia le asigna la IP reservada, suena un aviso y termina.
+- Se detiene si aparece un error distinto a falta de cupo.
+- El PC debe estar encendido y sin suspenderse. Para detenerlo, cerrar la ventana.
 
 ## Después de crearse la VM
 
@@ -70,8 +59,10 @@ La VM no está en el state de este repo.
 
 ## Notas
 
-- La regla SSH solo permite `my_ip_cidr`. Si cambia la IP, actualizarla y ejecutar `terraform apply`.
+- La regla SSH solo permite `my_ip_cidr`. Si cambia la IP, actualizarla y ejecutar `terraform apply -target=oci_core_security_list.n8n`.
+- `cloud-init`, la imagen y la zona están protegidos con `ignore_changes`: cambiarlos no recrea la VM.
+- La IP reservada tiene `prevent_destroy`, porque el dominio apunta a ella.
 - Respaldo diario de Postgres a las 03:00 en `/opt/n8n/backups` (7 días de retención).
 - Oracle puede recuperar una instancia Always Free inactiva: CPU, red y memoria bajo el 20 % durante 7 días.
 - Los 200 GB son todo el almacenamiento gratuito de la cuenta: no queda espacio para otra VM sin costo.
-- `terraform.tfstate`, `*.tfvars` y `secretos/` contienen secretos y no deben subirse a Git.
+- `terraform.tfstate`, `terraform.tfvars` y `tfplan` contienen secretos y no deben subirse a Git.
