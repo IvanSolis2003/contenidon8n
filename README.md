@@ -51,6 +51,27 @@ Ejecutar desde PowerShell y dejar la ventana abierta:
 - Se detiene si aparece un error distinto a falta de cupo.
 - El PC debe estar encendido y sin suspenderse. Para detenerlo, cerrar la ventana.
 
+## Reintento desde AWS
+
+La Lambda del repo `oci-a1-retry` (workspace `ashburn`) hace el mismo reintento sin depender del PC y avisa por correo. No usar a la vez que `reintentar.ps1`.
+
+1. Generar el `cloud-init` desde Git Bash:
+
+   ```bash
+   mkdir -p secretos
+   terraform apply -refresh-only
+   terraform output -raw user_data > secretos/user-data.yaml
+   ```
+
+2. Crear `reintento.tfvars` (no se sube a Git) y desplegar según el README de `oci-a1-retry`.
+3. Cuando llegue el correo, importar la instancia antes de volver a aplicar, o se intentará crear otra:
+
+   ```powershell
+   terraform import oci_core_instance.n8n <OCID de la instancia>
+   ```
+
+4. Guardar en `tamano.auto.tfvars` el `ocpus` y `memory_gb` que indica el correo y revisar `terraform plan`: no debe reemplazar la VM ni la IP.
+
 ## Después de crearse la VM
 
 1. Esperar de 5 a 10 minutos y abrir `https://contenidon8n.iasmtech.com`.
@@ -65,4 +86,4 @@ Ejecutar desde PowerShell y dejar la ventana abierta:
 - Respaldo diario de Postgres a las 03:00 en `/opt/n8n/backups` (7 días de retención).
 - Oracle puede recuperar una instancia Always Free inactiva: CPU, red y memoria bajo el 20 % durante 7 días.
 - Los 200 GB son todo el almacenamiento gratuito de la cuenta: no queda espacio para otra VM sin costo.
-- `terraform.tfstate`, `terraform.tfvars` y `tfplan` contienen secretos y no deben subirse a Git.
+- `terraform.tfstate`, `*.tfvars`, `secretos/` y `tfplan` contienen secretos y no deben subirse a Git.

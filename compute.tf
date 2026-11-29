@@ -21,6 +21,15 @@ resource "random_password" "n8n_encryption_key" {
   special = false
 }
 
+locals {
+  user_data = templatefile("${path.module}/cloud-init.yaml.tftpl", {
+    domain             = var.domain
+    n8n_version        = var.n8n_version
+    n8n_encryption_key = random_password.n8n_encryption_key.result
+    postgres_password  = random_password.postgres.result
+  })
+}
+
 resource "oci_core_instance" "n8n" {
   compartment_id      = var.compartment_ocid
   availability_domain = data.oci_identity_availability_domains.ads.availability_domains[var.ad_index].name
@@ -45,12 +54,7 @@ resource "oci_core_instance" "n8n" {
 
   metadata = {
     ssh_authorized_keys = file(var.ssh_public_key_path)
-    user_data = base64encode(templatefile("${path.module}/cloud-init.yaml.tftpl", {
-      domain             = var.domain
-      n8n_version        = var.n8n_version
-      n8n_encryption_key = random_password.n8n_encryption_key.result
-      postgres_password  = random_password.postgres.result
-    }))
+    user_data           = base64encode(local.user_data)
   }
 
   lifecycle {
