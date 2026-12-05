@@ -58,7 +58,7 @@ resource "oci_core_instance" "n8n" {
   }
 
   lifecycle {
-    ignore_changes = [availability_domain, source_details[0].source_id, metadata["user_data"]]
+    ignore_changes = [availability_domain, source_details[0].source_id, metadata, create_vnic_details[0].assign_public_ip]
   }
 }
 
